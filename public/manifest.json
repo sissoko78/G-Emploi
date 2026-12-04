@@ -1,0 +1,16 @@
+{
+  "name": "Solde — Gestion des salariés",
+  "short_name": "Solde",
+  "start_url": "/tableau-de-bord",
+  "display": "standalone",
+  "background_color": "#f4efe6",
+  "theme_color": "#1a1712",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "/file.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
