@@ -6,9 +6,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "firebase:emulators": "firebase emulators:start",
+    "firebase:deploy:rules": "firebase deploy --only firestore"
   },
   "dependencies": {
+    "firebase": "^13.4.0",
     "lucide-react": "^1.72.0",
     "next": "16.4.6",
     "react": "19.3.0",
@@ -21,6 +24,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "firebase-tools": "^15.38.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }

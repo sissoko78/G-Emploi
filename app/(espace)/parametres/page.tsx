@@ -1,12 +1,33 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, ConfirmDialog, PageHeader } from "@/components/ui";
+import { Button, Card, ConfirmDialog, Field, Input, PageHeader, Select } from "@/components/ui";
 import { useApp } from "@/lib/app-context";
 
 export default function ParametresPage() {
-  const { user, prefs, setPrefs, resetDemo } = useApp();
+  const { user, data, prefs, setPrefs, resetDemo, createCompanyAccount } = useApp();
   const [askReset, setAskReset] = useState(false);
+  const [nom, setNom] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [entrepriseId, setEntrepriseId] = useState("");
+  const [error, setError] = useState("");
+
+  const companyAccounts = data.users.filter((account) => account.role === "proprietaire");
+
+  const submitAccount = (event: React.FormEvent) => {
+    event.preventDefault();
+    setError("");
+    const err = createCompanyAccount(nom, email, password, entrepriseId);
+    if (err) {
+      setError(err);
+      return;
+    }
+    setNom("");
+    setEmail("");
+    setPassword("");
+    setEntrepriseId("");
+  };
 
   return (
     <div className="max-w-xl">
@@ -15,6 +36,48 @@ export default function ParametresPage() {
         title="Paramètres"
         subtitle="Peu d’options, volontairement. Le calcul des soldes n’est pas configurable."
       />
+      {user?.role === "super_admin" ? (
+        <>
+          <Card className="mb-4">
+            <h2 className="font-medium">Créer un compte chef d’entreprise</h2>
+            <form className="mt-4 flex flex-col gap-4" onSubmit={submitAccount}>
+              <Field label="Nom du chef d’entreprise" error={error || undefined}>
+                <Input value={nom} onChange={(event) => setNom(event.target.value)} placeholder="Nom complet" />
+              </Field>
+              <Field label="Adresse e-mail">
+                <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="chef@entreprise.com" />
+              </Field>
+              <Field label="Mot de passe provisoire" hint="Au moins 6 caractères">
+                <Input type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
+              </Field>
+              <Field label="Entreprise">
+                <Select value={entrepriseId} onChange={(event) => setEntrepriseId(event.target.value)}>
+                  <option value="">Sélectionner une entreprise</option>
+                  {data.entreprises.filter((entreprise) => !entreprise.archivee).map((entreprise) => (
+                    <option key={entreprise.id} value={entreprise.id}>{entreprise.nom}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Button type="submit">Créer le compte</Button>
+            </form>
+          </Card>
+          <Card className="mb-4">
+            <h2 className="font-medium">Comptes chefs d’entreprise</h2>
+            {companyAccounts.length === 0 ? (
+              <p className="mt-2 text-sm text-muted">Aucun compte créé pour le moment.</p>
+            ) : (
+              <div className="mt-3 flex flex-col divide-y divide-[var(--card-edge)]">
+                {companyAccounts.map((account) => (
+                  <div key={account.id} className="py-3">
+                    <p className="text-sm font-medium">{account.nom}</p>
+                    <p className="text-xs text-muted">{account.email}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </>
+      ) : null}
       <Card>
         <h2 className="font-medium">Profil</h2>
         <p className="mt-2 text-sm">{user?.nom}</p>

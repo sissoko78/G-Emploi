@@ -17,6 +17,14 @@ export function seedData(): AppData {
         motDePasse: DEMO_PASSWORD,
         entreprisesAutorisees: [],
       },
+      {
+        id: "u-super-admin",
+        nom: "Super administrateur",
+        email: "sissoko7809@gmail.com",
+        role: "super_admin",
+        motDePasse: "g-emploi",
+        entreprisesAutorisees: [],
+      },
     ],
     entreprises: [
       {

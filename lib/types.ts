@@ -1,4 +1,4 @@
-export type Role = "proprietaire" | "gerant";
+export type Role = "super_admin" | "proprietaire" | "gerant";
 
 export type StatutPaiement = "solde" | "partiel" | "impaye" | "trop-percu";
 

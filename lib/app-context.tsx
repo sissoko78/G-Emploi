@@ -55,6 +55,12 @@ type AppContextValue = {
   dismissToast: (id: string) => void;
   login: (email: string, password: string) => string | null;
   register: (nom: string, email: string, password: string) => string | null;
+  createCompanyAccount: (
+    nom: string,
+    email: string,
+    password: string,
+    entrepriseId: string,
+  ) => string | null;
   resetPassword: (email: string, nouveau: string) => string | null;
   logout: () => void;
   touch: () => void;
@@ -78,13 +84,22 @@ function uid(prefix: string) {
 }
 
 function loadData(): AppData {
+  const seed = seedData();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as AppData;
+    if (raw) {
+      const loaded = JSON.parse(raw) as AppData;
+      const admin = seed.users.find((candidate) => candidate.role === "super_admin");
+      if (admin && !loaded.users.some((candidate) => candidate.email === admin.email)) {
+        const next = { ...loaded, users: [...loaded.users, admin] };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        return next;
+      }
+      return loaded;
+    }
   } catch {
     /* ignore */
   }
-  const seed = seedData();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
   return seed;
 }
@@ -195,28 +210,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const register = useCallback(
-    (nom: string, email: string, password: string) => {
+    () => "Les inscriptions sont gérées par le super administrateur.",
+    [],
+  );
+
+  const createCompanyAccount = useCallback(
+    (nom: string, email: string, password: string, entrepriseId: string) => {
+      if (user?.role !== "super_admin") return "Réservé au super administrateur.";
       if (data.users.some((x) => x.email.toLowerCase() === email.trim().toLowerCase())) {
         return erreurs.emailDejaPris;
       }
-      const u: User = {
+      if (!nom.trim() || !email.includes("@") || password.length < 6 || !entrepriseId) {
+        return "Renseignez toutes les informations correctement.";
+      }
+      const account: User = {
         id: uid("u"),
         nom: nom.trim(),
         email: email.trim().toLowerCase(),
         role: "proprietaire",
         motDePasse: password,
-        entreprisesAutorisees: [],
+        entreprisesAutorisees: [entrepriseId],
       };
-      persist({ ...data, users: [...data.users, u] });
-      setUser(u);
-      localStorage.setItem(
-        SESSION_KEY,
-        JSON.stringify({ userId: u.id, lastActive: Date.now() } satisfies Session),
-      );
-      toast("success", succes.inscription);
+      persist({ ...data, users: [...data.users, account] });
+      toast("success", "Compte du chef d’entreprise créé.");
       return null;
     },
-    [data, persist, toast],
+    [data, persist, toast, user],
   );
 
   const resetPassword = useCallback(
@@ -458,6 +477,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dismissToast,
       login,
       register,
+      createCompanyAccount,
       resetPassword,
       logout,
       touch,
@@ -484,6 +504,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dismissToast,
       login,
       register,
+      createCompanyAccount,
       resetPassword,
       logout,
       touch,

@@ -28,7 +28,17 @@ To learn more about Next.js, take a look at the following resources:
 - [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Firebase
 
+Firebase est préparé mais n’est pas encore connecté à l’application. Pour l’activer :
+
+1. Créez un projet Firebase.
+2. Ajoutez une application Web dans les paramètres du projet.
+3. Copiez `.env.example` vers `.env.local` puis renseignez les variables `NEXT_PUBLIC_FIREBASE_*`.
+4. Copiez `.firebaserc.example` vers `.firebaserc` et remplacez l’identifiant par celui de votre projet.
+5. Lancez les emulateurs avec `npm run firebase:emulators`.
+
+L’initialisation est disponible dans `lib/firebase.ts`. Elle expose `getFirebaseAuth()` et `getFirebaseFirestore()` sans modifier l’authentification ou le stockage locaux actuels.
 ## Deploy on Vercel
 
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
