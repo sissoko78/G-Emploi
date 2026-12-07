@@ -10,8 +10,8 @@ import { erreurs } from "@/lib/copy";
 export default function ConnexionPage() {
   const { login } = useApp();
   const router = useRouter();
-  const [email, setEmail] = useState("sissoko7809@gmail.com");
-  const [password, setPassword] = useState("g-emploi");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 

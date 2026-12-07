@@ -45,7 +45,7 @@ export default function NouvelleEntreprisePage() {
       <Card>
         <form className="flex flex-col gap-4" onSubmit={onSubmit}>
           <Field label="Nom de l’entreprise" error={error}>
-            <Input value={nom} onChange={(e) => { setNom(e.target.value); setError(""); }} placeholder="Savonnerie Kourouma" />
+            <Input value={nom} onChange={(e) => { setNom(e.target.value); setError(""); }} placeholder="Nom de l’entreprise" />
           </Field>
           <Field label="Secteur d’activité">
             <Input value={secteur} onChange={(e) => setSecteur(e.target.value)} placeholder="Commerce, transport…" />

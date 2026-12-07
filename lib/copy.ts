@@ -26,7 +26,7 @@ export const erreurs = {
 export const succes = {
   connexion: "Bon retour. Vos soldes du mois sont prêts.",
   inscription: "Compte créé. On commence par vos entreprises.",
-  reset: "Si un compte existe, un lien a été préparé. En démo, le mot de passe a été réinitialisé.",
+  reset: "Si un compte existe, un lien de réinitialisation a été envoyé.",
   paiement: "Paiement enregistré.",
   paiementAnnule: "Paiement annulé. Le solde a été recalculé.",
   paiementModifie: "Paiement mis à jour.",

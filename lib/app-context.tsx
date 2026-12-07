@@ -13,7 +13,6 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { celebrationAleatoire, erreurs, succes } from "./copy";
 import { moisActuel } from "./format";
-import { DEMO_EMAIL, seedData } from "./seed";
 import { soldeEmploye } from "./calcul";
 import {
   createUserWithEmailAndPassword,
@@ -30,6 +29,7 @@ import {
 } from "./firebase";
 import { mapToAppUser, readUserProfile, writeUserProfile } from "./user-profile";
 import { loadCloudData, syncCloudData } from "./firebase-data";
+import { emptyAppData, removeSampleData } from "./remove-sample-data";
 import type {
   Ajustement,
   AppData,
@@ -88,7 +88,6 @@ type AppContextValue = {
   updatePaiement: (id: string, patch: Partial<Paiement>) => void;
   cancelPaiement: (id: string) => void;
   addAjustement: (a: Omit<Ajustement, "id">) => string;
-  resetDemo: () => void;
   exportCsv: (filename: string, rows: string[][]) => void;
 };
 
@@ -99,24 +98,19 @@ function uid(prefix: string) {
 }
 
 function loadData(): AppData {
-  const seed = seedData();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const loaded = JSON.parse(raw) as AppData;
-      const admin = seed.users.find((candidate) => candidate.role === "super_admin");
-      if (admin && !loaded.users.some((candidate) => candidate.email === admin.email)) {
-        const next = { ...loaded, users: [...loaded.users, admin] };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        return next;
-      }
+      const loaded = removeSampleData(JSON.parse(raw) as AppData);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(loaded));
       return loaded;
     }
   } catch {
     /* ignore */
   }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-  return seed;
+  const empty = emptyAppData();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(empty));
+  return empty;
 }
 
 function loadSession(): Session | null {
@@ -226,7 +220,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setCloudReady(false);
       cloudBaseline.current = null;
       const localData = dataRef.current;
-      const cloudData = await loadCloudData(mapped);
+      const storedCloudData = await loadCloudData(mapped);
+      const cloudData = removeSampleData(storedCloudData);
       const migrationData =
         mapped.role === "super_admin" &&
         cloudData.entreprises.length === 0 &&
@@ -236,7 +231,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dataRef.current = migrationData;
       setData(migrationData);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(migrationData));
-      cloudBaseline.current = cloudData;
+      cloudBaseline.current = storedCloudData;
       setUser(mapped);
       setCloudReady(true);
       localStorage.setItem(
@@ -576,22 +571,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [data, persist, toast],
   );
 
-  const resetDemo = useCallback(() => {
-    if (firebaseEnabled && user) {
-      toast("warning", "La restauration de la démo est désactivée avec un compte Firebase pour protéger les données cloud.");
-      return;
-    }
-    const seed = seedData();
-    const nextUsers = user
-      ? [
-          ...seed.users.filter((u) => u.email.toLowerCase() !== user.email.toLowerCase()),
-          user,
-        ]
-      : seed.users;
-    persist({ ...seed, users: nextUsers });
-    toast("info", "Données de démonstration restaurées.");
-  }, [persist, toast, user]);
-
   const exportCsv = useCallback(
     (filename: string, rows: string[][]) => {
       const csv = rows
@@ -635,7 +614,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updatePaiement,
       cancelPaiement,
       addAjustement,
-      resetDemo,
       exportCsv,
     }),
     [
@@ -662,7 +640,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updatePaiement,
       cancelPaiement,
       addAjustement,
-      resetDemo,
       exportCsv,
     ],
   );
@@ -695,4 +672,3 @@ export function AuthGate({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-export { DEMO_EMAIL };

@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, ConfirmDialog, Field, Input, PageHeader, Select } from "@/components/ui";
+import { Button, Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { useApp } from "@/lib/app-context";
 
 export default function ParametresPage() {
-  const { user, data, prefs, setPrefs, resetDemo, createCompanyAccount } = useApp();
-  const [askReset, setAskReset] = useState(false);
+  const { user, data, prefs, setPrefs, createCompanyAccount } = useApp();
   const [nom, setNom] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -120,27 +119,6 @@ export default function ParametresPage() {
           />
         </label>
       </Card>
-      <Card className="mt-4">
-        <h2 className="font-medium">Données de démonstration</h2>
-        <p className="mt-2 text-sm text-muted">
-          Restaure les entreprises et employés d’exemple. Utile pour une formation.
-        </p>
-        <Button variant="secondary" className="mt-4" onClick={() => setAskReset(true)}>
-          Restaurer la démo
-        </Button>
-      </Card>
-      <ConfirmDialog
-        open={askReset}
-        title="Restaurer les données d’exemple ?"
-        body="Les saisies locales seront remplacées par le jeu de démonstration."
-        confirmLabel="Restaurer la démo"
-        danger
-        onCancel={() => setAskReset(false)}
-        onConfirm={() => {
-          resetDemo();
-          setAskReset(false);
-        }}
-      />
     </div>
   );
 }

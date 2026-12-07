@@ -81,7 +81,7 @@ function Form() {
             </Select>
           </Field>
           <Field label="Nom complet" error={errors.nom}>
-            <Input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Fatoumata Coulibaly" />
+            <Input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Nom de l’employé" />
           </Field>
           <Field label="Poste">
             <Input value={poste} onChange={(e) => setPoste(e.target.value)} placeholder="Comptable" />
