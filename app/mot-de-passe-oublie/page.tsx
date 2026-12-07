@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Logo } from "@/components/logo";
 import { Button, Card, Field, Input } from "@/components/ui";
@@ -10,23 +9,25 @@ import { erreurs } from "@/lib/copy";
 
 export default function ResetPage() {
   const { resetPassword } = useApp();
-  const router = useRouter();
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const onSubmit = (e: React.FormEvent) => {
+  const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.includes("@")) {
       setError(erreurs.emailInvalide);
       return;
     }
-    if (password.length < 6) {
-      setError(erreurs.motDePasseCourt);
+    setLoading(true);
+    const err = await resetPassword(email);
+    setLoading(false);
+    if (err) {
+      setError(err);
       return;
     }
-    resetPassword(email, password);
-    router.replace("/connexion");
+    setSent(true);
   };
 
   return (
@@ -37,29 +38,31 @@ export default function ResetPage() {
           Réinitialiser le mot de passe
         </h1>
         <p className="mt-2 text-sm text-muted">
-          En production, un e-mail serait envoyé. Ici, choisissez un nouveau mot
-          de passe tout de suite — vos soldes ne bougent pas.
+          Saisissez l’e-mail du compte. Firebase envoie un lien pour choisir un
+          nouveau mot de passe.
         </p>
-        <form className="mt-6 flex flex-col gap-4" onSubmit={onSubmit}>
-          <Field label="Adresse e-mail" error={error}>
-            <Input
-              type="email"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                setError("");
-              }}
-            />
-          </Field>
-          <Field label="Nouveau mot de passe">
-            <Input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </Field>
-          <Button type="submit">Enregistrer le nouveau mot de passe</Button>
-        </form>
+        {sent ? (
+          <p className="mt-6 text-sm leading-6">
+            Si un compte existe pour cette adresse, un e-mail vient d’être
+            envoyé. Pensez à regarder les indésirables.
+          </p>
+        ) : (
+          <form className="mt-6 flex flex-col gap-4" onSubmit={onSubmit}>
+            <Field label="Adresse e-mail" error={error}>
+              <Input
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setError("");
+                }}
+              />
+            </Field>
+            <Button type="submit" loading={loading}>
+              Envoyer le lien de réinitialisation
+            </Button>
+          </form>
+        )}
         <Link href="/connexion" className="mt-5 inline-block text-sm text-gold">
           Retour à la connexion
         </Link>

@@ -12,13 +12,16 @@ export default function ParametresPage() {
   const [password, setPassword] = useState("");
   const [entrepriseId, setEntrepriseId] = useState("");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const companyAccounts = data.users.filter((account) => account.role === "proprietaire");
 
-  const submitAccount = (event: React.FormEvent) => {
+  const submitAccount = async (event: React.FormEvent) => {
     event.preventDefault();
     setError("");
-    const err = createCompanyAccount(nom, email, password, entrepriseId);
+    setSaving(true);
+    const err = await createCompanyAccount(nom, email, password, entrepriseId);
+    setSaving(false);
     if (err) {
       setError(err);
       return;
@@ -58,7 +61,9 @@ export default function ParametresPage() {
                   ))}
                 </Select>
               </Field>
-              <Button type="submit">Créer le compte</Button>
+              <Button type="submit" loading={saving}>
+                Créer le compte
+              </Button>
             </form>
           </Card>
           <Card className="mb-4">

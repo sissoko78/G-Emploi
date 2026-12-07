@@ -211,8 +211,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         onCancel={() => setBye(false)}
         onConfirm={() => {
           setBye(false);
-          logout();
-          router.replace("/connexion");
+          void logout().then(() => router.replace("/connexion"));
         }}
       />
     </div>

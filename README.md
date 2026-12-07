@@ -30,15 +30,13 @@ To learn more about Next.js, take a look at the following resources:
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 ## Firebase
 
-Firebase est préparé mais n’est pas encore connecté à l’application. Pour l’activer :
+Firebase Authentication et Cloud Firestore sont intégrés à l’application. La configuration locale cible le projet `g-emploi`.
 
-1. Créez un projet Firebase.
-2. Ajoutez une application Web dans les paramètres du projet.
-3. Copiez `.env.example` vers `.env.local` puis renseignez les variables `NEXT_PUBLIC_FIREBASE_*`.
-4. Copiez `.firebaserc.example` vers `.firebaserc` et remplacez l’identifiant par celui de votre projet.
-5. Lancez les emulateurs avec `npm run firebase:emulators`.
-
-L’initialisation est disponible dans `lib/firebase.ts`. Elle expose `getFirebaseAuth()` et `getFirebaseFirestore()` sans modifier l’authentification ou le stockage locaux actuels.
+- Les profils et les rôles sont protégés par `firestore.rules`.
+- Les entreprises, employés, paiements et ajustements sont enregistrés dans Firestore, séparés par entreprise.
+- Au premier accès du super administrateur, les données locales existantes sont importées si Firestore ne contient encore aucune entreprise.
+- Les règles se déploient avec `npm run firebase:deploy:rules` après connexion au CLI Firebase (`firebase login`).
+- Les variables `NEXT_PUBLIC_FIREBASE_*` sont fournies par `.env.local` en développement et doivent être définies dans l’environnement de production.
 ## Deploy on Vercel
 
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.

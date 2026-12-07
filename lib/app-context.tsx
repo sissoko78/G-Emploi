@@ -15,6 +15,21 @@ import { celebrationAleatoire, erreurs, succes } from "./copy";
 import { moisActuel } from "./format";
 import { DEMO_EMAIL, seedData } from "./seed";
 import { soldeEmploye } from "./calcul";
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+} from "firebase/auth";
+import {
+  firebaseEnabled,
+  getFirebaseAuth,
+  getSecondaryAuth,
+  messageFirebase,
+} from "./firebase";
+import { mapToAppUser, readUserProfile, writeUserProfile } from "./user-profile";
+import { loadCloudData, syncCloudData } from "./firebase-data";
 import type {
   Ajustement,
   AppData,
@@ -53,16 +68,16 @@ type AppContextValue = {
   toasts: Toast[];
   toast: (kind: ToastKind, message: string) => void;
   dismissToast: (id: string) => void;
-  login: (email: string, password: string) => string | null;
+  login: (email: string, password: string) => Promise<string | null>;
   register: (nom: string, email: string, password: string) => string | null;
   createCompanyAccount: (
     nom: string,
     email: string,
     password: string,
     entrepriseId: string,
-  ) => string | null;
-  resetPassword: (email: string, nouveau: string) => string | null;
-  logout: () => void;
+  ) => Promise<string | null>;
+  resetPassword: (email: string, nouveau?: string) => Promise<string | null>;
+  logout: () => Promise<void>;
   touch: () => void;
   setPrefs: (p: Partial<Prefs>) => void;
   saveEntreprise: (e: Omit<Entreprise, "id" | "creeLe"> & { id?: string }) => string;
@@ -126,6 +141,7 @@ function loadPrefs(): Prefs {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
+  const [cloudReady, setCloudReady] = useState(false);
   const [data, setData] = useState<AppData>({
     users: [],
     entreprises: [],
@@ -141,8 +157,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   });
   const [toasts, setToasts] = useState<Toast[]>([]);
   const persistTimer = useRef<number | null>(null);
+  const cloudTimer = useRef<number | null>(null);
+  const cloudBaseline = useRef<AppData | null>(null);
+  const cloudQueue = useRef<Promise<void>>(Promise.resolve());
+  const dataRef = useRef(data);
 
   const persist = useCallback((next: AppData) => {
+    dataRef.current = next;
     setData(next);
     if (persistTimer.current) window.clearTimeout(persistTimer.current);
     persistTimer.current = window.setTimeout(() => {
@@ -169,44 +190,137 @@ export function AppProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(SESSION_KEY, JSON.stringify(next));
   }, []);
 
-  useEffect(() => {
-    const loaded = loadData();
-    setData(loaded);
-    setMois(moisActuel());
-    setPrefsState(loadPrefs());
-    const session = loadSession();
-    if (session) {
-      const u = loaded.users.find((x) => x.id === session.userId) ?? null;
+  const applyFirebaseUser = useCallback(
+    async (fbUser: import("firebase/auth").User | null) => {
+      if (!fbUser) {
+        setCloudReady(false);
+        cloudBaseline.current = null;
+        setUser(null);
+        localStorage.removeItem(SESSION_KEY);
+        return;
+      }
       const prefsNow = loadPrefs();
+      const session = loadSession();
       if (
         prefsNow.inactivityLogout &&
+        session &&
+        session.userId === fbUser.uid &&
         Date.now() - session.lastActive > INACTIVITY_MS
       ) {
+        const auth = getFirebaseAuth();
+        if (auth) await signOut(auth);
+        setCloudReady(false);
+        cloudBaseline.current = null;
         localStorage.removeItem(SESSION_KEY);
         setUser(null);
         toast("info", erreurs.sessionExpiree);
-      } else {
-        setUser(u);
+        return;
       }
-    }
-    setReady(true);
-  }, [toast]);
-
-  const login = useCallback(
-    (email: string, password: string) => {
-      const u = data.users.find(
-        (x) => x.email.toLowerCase() === email.trim().toLowerCase(),
-      );
-      if (!u || u.motDePasse !== password) return erreurs.identifiants;
-      setUser(u);
+      let profile = null;
+      try {
+        profile = await readUserProfile(fbUser.uid);
+      } catch {
+        profile = null;
+      }
+      const mapped = mapToAppUser(fbUser, profile, dataRef.current.users);
+      setCloudReady(false);
+      cloudBaseline.current = null;
+      const localData = dataRef.current;
+      const cloudData = await loadCloudData(mapped);
+      const migrationData =
+        mapped.role === "super_admin" &&
+        cloudData.entreprises.length === 0 &&
+        localData.entreprises.length > 0
+          ? { ...localData, users: cloudData.users }
+          : cloudData;
+      dataRef.current = migrationData;
+      setData(migrationData);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(migrationData));
+      cloudBaseline.current = cloudData;
+      setUser(mapped);
+      setCloudReady(true);
       localStorage.setItem(
         SESSION_KEY,
-        JSON.stringify({ userId: u.id, lastActive: Date.now() } satisfies Session),
+        JSON.stringify({ userId: mapped.id, lastActive: Date.now() } satisfies Session),
       );
-      toast("success", succes.connexion);
-      return null;
+      try {
+        await writeUserProfile(mapped);
+      } catch {
+        /* Auth OK même si Firestore refuse : on n’empêche pas la connexion */
+      }
     },
-    [data.users, toast],
+    [toast],
+  );
+
+  useEffect(() => {
+    const loaded = loadData();
+    // Browser storage is only available after hydration.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setData(loaded);
+    dataRef.current = loaded;
+    setMois(moisActuel());
+    setPrefsState(loadPrefs());
+
+    const auth = getFirebaseAuth();
+    if (!auth) {
+      setReady(true);
+      return;
+    }
+
+    const unsub = onAuthStateChanged(auth, (fbUser) => {
+      void applyFirebaseUser(fbUser)
+        .catch(() => {
+          setCloudReady(false);
+          toast("error", "Connexion Firebase établie, mais les données Firestore n’ont pas pu être chargées.");
+        })
+        .finally(() => setReady(true));
+    });
+    return () => unsub();
+  }, [applyFirebaseUser, toast]);
+
+  useEffect(() => {
+    if (!cloudReady || !user) return;
+    if (cloudTimer.current) window.clearTimeout(cloudTimer.current);
+    cloudTimer.current = window.setTimeout(() => {
+      const previous = cloudBaseline.current;
+      if (!previous) return;
+      const snapshot = data;
+      cloudQueue.current = cloudQueue.current
+        .then(async () => {
+          await syncCloudData(cloudBaseline.current ?? previous, snapshot, user);
+          cloudBaseline.current = snapshot;
+        })
+        .catch(() => toast("error", "La sauvegarde Firestore a échoué. Vérifiez les règles et votre connexion."));
+    }, 250);
+    return () => {
+      if (cloudTimer.current) window.clearTimeout(cloudTimer.current);
+    };
+  }, [cloudReady, data, toast, user]);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const normalizedEmail = email.trim().toLowerCase();
+      if (!firebaseEnabled) {
+        return "Firebase n’est pas configuré. Ajoutez .env.local, puis redémarrez le serveur.";
+      }
+      const auth = getFirebaseAuth();
+      if (!auth) {
+        return "Firebase n’est pas prêt. Rechargez la page.";
+      }
+      try {
+        const credential = await signInWithEmailAndPassword(
+          auth,
+          normalizedEmail,
+          password,
+        );
+        await applyFirebaseUser(credential.user);
+        toast("success", succes.connexion);
+        return null;
+      } catch (error) {
+        return messageFirebase(error);
+      }
+    },
+    [applyFirebaseUser, toast],
   );
 
   const register = useCallback(
@@ -215,7 +329,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const createCompanyAccount = useCallback(
-    (nom: string, email: string, password: string, entrepriseId: string) => {
+    async (nom: string, email: string, password: string, entrepriseId: string) => {
       if (user?.role !== "super_admin") return "Réservé au super administrateur.";
       if (data.users.some((x) => x.email.toLowerCase() === email.trim().toLowerCase())) {
         return erreurs.emailDejaPris;
@@ -223,42 +337,69 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!nom.trim() || !email.includes("@") || password.length < 6 || !entrepriseId) {
         return "Renseignez toutes les informations correctement.";
       }
-      const account: User = {
-        id: uid("u"),
-        nom: nom.trim(),
-        email: email.trim().toLowerCase(),
-        role: "proprietaire",
-        motDePasse: password,
-        entreprisesAutorisees: [entrepriseId],
-      };
-      persist({ ...data, users: [...data.users, account] });
-      toast("success", "Compte du chef d’entreprise créé.");
-      return null;
+      const secondary = getSecondaryAuth();
+      if (!secondary) {
+        return "Firebase n’est pas configuré. Impossible de créer le compte.";
+      }
+      try {
+        const credential = await createUserWithEmailAndPassword(
+          secondary,
+          email.trim().toLowerCase(),
+          password,
+        );
+        const account: User = {
+          id: credential.user.uid,
+          nom: nom.trim(),
+          email: email.trim().toLowerCase(),
+          role: "proprietaire",
+          motDePasse: "",
+          entreprisesAutorisees: [entrepriseId],
+        };
+        await writeUserProfile(account);
+        await signOut(secondary);
+        persist({ ...data, users: [...data.users, account] });
+        toast("success", "Compte du chef d’entreprise créé.");
+        return null;
+      } catch (error) {
+        try {
+          await signOut(secondary);
+        } catch {
+          /* ignore */
+        }
+        return messageFirebase(error);
+      }
     },
     [data, persist, toast, user],
   );
 
   const resetPassword = useCallback(
-    (email: string, nouveau: string) => {
-      const idx = data.users.findIndex(
-        (x) => x.email.toLowerCase() === email.trim().toLowerCase(),
-      );
-      if (idx === -1) {
-        toast("info", succes.reset);
-        return null;
+    async (email: string) => {
+      const auth = getFirebaseAuth();
+      if (!auth) {
+        return "Firebase n’est pas configuré. Ajoutez .env.local, puis redémarrez le serveur.";
       }
-      const users = [...data.users];
-      users[idx] = { ...users[idx], motDePasse: nouveau };
-      persist({ ...data, users });
-      toast("success", succes.reset);
-      return null;
+      try {
+        await sendPasswordResetEmail(auth, email.trim().toLowerCase());
+        toast("success", "Un e-mail de réinitialisation a été envoyé si le compte existe.");
+        return null;
+      } catch (error) {
+        return messageFirebase(error);
+      }
     },
-    [data, persist, toast],
+    [toast],
   );
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
     localStorage.removeItem(SESSION_KEY);
     setUser(null);
+    const auth = getFirebaseAuth();
+    if (auth) {
+      try {
+        await signOut(auth);
+      } catch {
+        /* ignore */
+      }
+    }
     toast("info", succes.deconnexion);
   }, [toast]);
 
@@ -436,16 +577,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const resetDemo = useCallback(() => {
+    if (firebaseEnabled && user) {
+      toast("warning", "La restauration de la démo est désactivée avec un compte Firebase pour protéger les données cloud.");
+      return;
+    }
     const seed = seedData();
-    persist(seed);
-    const demo = seed.users[0];
-    setUser(demo);
-    localStorage.setItem(
-      SESSION_KEY,
-      JSON.stringify({ userId: demo.id, lastActive: Date.now() } satisfies Session),
-    );
+    const nextUsers = user
+      ? [
+          ...seed.users.filter((u) => u.email.toLowerCase() !== user.email.toLowerCase()),
+          user,
+        ]
+      : seed.users;
+    persist({ ...seed, users: nextUsers });
     toast("info", "Données de démonstration restaurées.");
-  }, [persist, toast]);
+  }, [persist, toast, user]);
 
   const exportCsv = useCallback(
     (filename: string, rows: string[][]) => {

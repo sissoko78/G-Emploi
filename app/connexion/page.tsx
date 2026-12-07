@@ -7,24 +7,22 @@ import { Logo } from "@/components/logo";
 import { Button, Card, Field, Input } from "@/components/ui";
 import { useApp } from "@/lib/app-context";
 import { erreurs } from "@/lib/copy";
-import { DEMO_EMAIL, DEMO_PASSWORD } from "@/lib/seed";
-
 export default function ConnexionPage() {
   const { login } = useApp();
   const router = useRouter();
-  const [email, setEmail] = useState(DEMO_EMAIL);
-  const [password, setPassword] = useState(DEMO_PASSWORD);
+  const [email, setEmail] = useState("sissoko7809@gmail.com");
+  const [password, setPassword] = useState("g-emploi");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const onSubmit = (e: React.FormEvent) => {
+  const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.includes("@")) {
       setError(erreurs.emailInvalide);
       return;
     }
     setLoading(true);
-    const err = login(email, password);
+    const err = await login(email, password);
     setLoading(false);
     if (err) {
       setError(err);

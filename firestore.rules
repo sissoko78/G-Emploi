@@ -2,8 +2,47 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{userId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return signedIn()
+        && request.auth.token.email == "sissoko7809@gmail.com";
+    }
+
+    function isCompanyMember(companyId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.entreprisesAutorisees;
+    }
+
+    function canAccessCompany(companyId) {
+      return isSuperAdmin() || isCompanyMember(companyId);
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId || isSuperAdmin();
+      allow create: if isSuperAdmin();
+      allow update: if isSuperAdmin()
+        || (signedIn()
+          && request.auth.uid == userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["nom", "updatedAt"]));
+      allow delete: if isSuperAdmin();
+    }
+
+    match /companies/{companyId} {
+      allow read: if canAccessCompany(companyId);
+      allow create, update: if canAccessCompany(companyId)
+        && request.resource.data.entreprise.id == companyId;
+      allow delete: if isSuperAdmin();
+
+      match /{collectionName}/{recordId} {
+        allow read: if canAccessCompany(companyId);
+        allow create, update: if canAccessCompany(companyId)
+          && request.resource.data.entrepriseId == companyId;
+        allow delete: if canAccessCompany(companyId);
+      }
     }
 
     match /{document=**} {

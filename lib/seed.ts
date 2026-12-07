@@ -1,3 +1,4 @@
+import { SUPER_ADMIN_EMAIL, SUPER_ADMIN_NAME } from "./constants";
 import { moisActuel, shiftMois } from "./format";
 import type { AppData } from "./types";
 
@@ -19,10 +20,10 @@ export function seedData(): AppData {
       },
       {
         id: "u-super-admin",
-        nom: "Super administrateur",
-        email: "sissoko7809@gmail.com",
+        nom: SUPER_ADMIN_NAME,
+        email: SUPER_ADMIN_EMAIL,
         role: "super_admin",
-        motDePasse: "g-emploi",
+        motDePasse: "",
         entreprisesAutorisees: [],
       },
     ],
