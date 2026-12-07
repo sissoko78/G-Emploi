@@ -74,7 +74,6 @@ type AppContextValue = {
     nom: string,
     email: string,
     password: string,
-    entrepriseId: string,
   ) => Promise<string | null>;
   resetPassword: (email: string, nouveau?: string) => Promise<string | null>;
   logout: () => Promise<void>;
@@ -324,12 +323,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const createCompanyAccount = useCallback(
-    async (nom: string, email: string, password: string, entrepriseId: string) => {
+    async (nom: string, email: string, password: string) => {
       if (user?.role !== "super_admin") return "Réservé au super administrateur.";
       if (data.users.some((x) => x.email.toLowerCase() === email.trim().toLowerCase())) {
         return erreurs.emailDejaPris;
       }
-      if (!nom.trim() || !email.includes("@") || password.length < 6 || !entrepriseId) {
+      if (!nom.trim() || !email.includes("@") || password.length < 6) {
         return "Renseignez toutes les informations correctement.";
       }
       const secondary = getSecondaryAuth();
@@ -348,7 +347,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           email: email.trim().toLowerCase(),
           role: "proprietaire",
           motDePasse: "",
-          entreprisesAutorisees: [entrepriseId],
+          entreprisesAutorisees: [],
         };
         await writeUserProfile(account);
         await signOut(secondary);
@@ -424,13 +423,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...data,
         entreprises: [
           ...data.entreprises,
-          { ...e, id, creeLe: new Date().toISOString().slice(0, 10) },
+          { ...e, id, ownerUid: user?.id, creeLe: new Date().toISOString().slice(0, 10) },
         ],
       });
       toast("success", succes.entreprise);
       return id;
     },
-    [data, persist, toast],
+    [data, persist, toast, user],
   );
 
   const archiveEntreprise = useCallback(

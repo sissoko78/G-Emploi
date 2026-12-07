@@ -17,8 +17,14 @@ service cloud.firestore {
         && companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.entreprisesAutorisees;
     }
 
+    function isCompanyOwner(companyId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/companies/$(companyId))
+        && get(/databases/$(database)/documents/companies/$(companyId)).data.ownerUid == request.auth.uid;
+    }
+
     function canAccessCompany(companyId) {
-      return isSuperAdmin() || isCompanyMember(companyId);
+      return isSuperAdmin() || isCompanyOwner(companyId) || isCompanyMember(companyId);
     }
 
     match /users/{userId} {
@@ -32,9 +38,21 @@ service cloud.firestore {
     }
 
     match /companies/{companyId} {
-      allow read: if canAccessCompany(companyId);
-      allow create, update: if canAccessCompany(companyId)
-        && request.resource.data.entreprise.id == companyId;
+      allow read: if isSuperAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid)
+        || isCompanyMember(companyId);
+      allow create: if isSuperAdmin()
+        || (signedIn()
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.entreprise.id == companyId);
+      allow update: if isSuperAdmin()
+        || (canAccessCompany(companyId)
+          && request.resource.data.entreprise.id == companyId
+          && (("ownerUid" in resource.data
+              && request.resource.data.ownerUid == resource.data.ownerUid)
+            || (!("ownerUid" in resource.data)
+              && isCompanyMember(companyId)
+              && request.resource.data.ownerUid == request.auth.uid)));
       allow delete: if isSuperAdmin();
 
       match /{collectionName}/{recordId} {

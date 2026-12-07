@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, Field, Input, PageHeader, Select } from "@/components/ui";
+import { Button, Card, Field, Input, PageHeader } from "@/components/ui";
 import { useApp } from "@/lib/app-context";
 
 export default function ParametresPage() {
@@ -9,7 +9,6 @@ export default function ParametresPage() {
   const [nom, setNom] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [entrepriseId, setEntrepriseId] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -19,7 +18,7 @@ export default function ParametresPage() {
     event.preventDefault();
     setError("");
     setSaving(true);
-    const err = await createCompanyAccount(nom, email, password, entrepriseId);
+    const err = await createCompanyAccount(nom, email, password);
     setSaving(false);
     if (err) {
       setError(err);
@@ -28,7 +27,6 @@ export default function ParametresPage() {
     setNom("");
     setEmail("");
     setPassword("");
-    setEntrepriseId("");
   };
 
   return (
@@ -51,14 +49,6 @@ export default function ParametresPage() {
               </Field>
               <Field label="Mot de passe provisoire" hint="Au moins 6 caractères">
                 <Input type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
-              </Field>
-              <Field label="Entreprise">
-                <Select value={entrepriseId} onChange={(event) => setEntrepriseId(event.target.value)}>
-                  <option value="">Sélectionner une entreprise</option>
-                  {data.entreprises.filter((entreprise) => !entreprise.archivee).map((entreprise) => (
-                    <option key={entreprise.id} value={entreprise.id}>{entreprise.nom}</option>
-                  ))}
-                </Select>
               </Field>
               <Button type="submit" loading={saving}>
                 Créer le compte

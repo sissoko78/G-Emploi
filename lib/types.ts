@@ -22,6 +22,8 @@ export type User = {
 
 export type Entreprise = {
   id: string;
+  /** Firebase UID du client propriétaire de cette entreprise. */
+  ownerUid?: string;
   nom: string;
   secteur: string;
   adresse: string;

@@ -4,7 +4,9 @@ import {
   doc,
   getDoc,
   getDocs,
+  query,
   setDoc,
+  where,
   writeBatch,
   type DocumentData,
   type Firestore,
@@ -53,21 +55,33 @@ export async function loadCloudData(user: User): Promise<AppData> {
   const profilesPromise = isAdmin(user)
     ? getDocs(collection(db, "users"))
     : getDoc(doc(db, "users", user.id)).then((snapshot) => ({ docs: snapshot.exists() ? [snapshot] : [] }));
-  const companySnapshots = isAdmin(user)
-    ? (await getDocs(collection(db, "companies"))).docs
-    : await Promise.all(user.entreprisesAutorisees.map((id) => getDoc(doc(db, "companies", id))));
+  let companySnapshots;
+  if (isAdmin(user)) {
+    companySnapshots = (await getDocs(collection(db, "companies"))).docs;
+  } else {
+    const [owned, assigned] = await Promise.all([
+      getDocs(query(collection(db, "companies"), where("ownerUid", "==", user.id))),
+      Promise.all(user.entreprisesAutorisees.map((id) => getDoc(doc(db, "companies", id)))),
+    ]);
+    companySnapshots = [...owned.docs, ...assigned.filter((snapshot) => snapshot.exists())];
+  }
+  const uniqueCompanySnapshots = [...new Map(companySnapshots.map((snapshot) => [snapshot.id, snapshot])).values()];
   const profiles = await profilesPromise;
 
   const companyData = await Promise.all(
-    companySnapshots.filter((snapshot) => snapshot.exists()).map(async (snapshot) => {
+    uniqueCompanySnapshots.filter((snapshot) => snapshot.exists()).map(async (snapshot) => {
       const companyId = snapshot.id;
+      const root = snapshot.data();
       const [employes, paiements, ajustements] = await Promise.all([
         readCollection<Employe>(db, companyId, "employees"),
         readCollection<Paiement>(db, companyId, "payments"),
         readCollection<Ajustement>(db, companyId, "adjustments"),
       ]);
       return {
-        entreprise: snapshot.data().entreprise as Entreprise,
+        entreprise: {
+          ...(root.entreprise as Entreprise),
+          ownerUid: typeof root.ownerUid === "string" ? root.ownerUid : undefined,
+        },
         employes,
         paiements,
         ajustements,
@@ -120,17 +134,17 @@ export async function syncCloudData(before: AppData, after: AppData, user: User)
   const db = getFirebaseFirestore();
   if (!db) throw new Error("Firebase Firestore n’est pas initialisé.");
 
-  const permittedIds = new Set(user.entreprisesAutorisees);
-  const companyIds = isAdmin(user)
-    ? new Set([...before.entreprises, ...after.entreprises].map((item) => item.id))
-    : permittedIds;
+  const companyIds = new Set([...before.entreprises, ...after.entreprises].map((item) => item.id));
 
   for (const companyId of companyIds) {
     const oldCompany = before.entreprises.find((item) => item.id === companyId);
     const newCompany = after.entreprises.find((item) => item.id === companyId);
     const companyRef = doc(db, "companies", companyId);
     if (newCompany && JSON.stringify(oldCompany) !== JSON.stringify(newCompany)) {
-      await setDoc(companyRef, { entreprise: newCompany });
+      await setDoc(companyRef, {
+        entreprise: newCompany,
+        ownerUid: newCompany.ownerUid ?? user.id,
+      });
     } else if (!newCompany && oldCompany && isAdmin(user)) {
       await deleteDoc(companyRef);
     }
